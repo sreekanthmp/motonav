@@ -300,27 +300,59 @@ static void huntForDisplay() {
   }
 }
 
+static char g_pullMap[120] = "not run";
+static char g_scanMsg[80] = "not run";
+
+// Finds which GPIOs are pulled HIGH against the weak internal pull-down. An OLED module pulls exactly its SDA
+// and SCL up to VCC, so this shows where those two wires really are. No pin hears a pull-up => the OLED has no
+// power (VCC/GND) or its signal wires are not in any of these pins.
+static void buildPullMap() {
+#if CONFIG_IDF_TARGET_ESP32S3
+  static const uint8_t pins[] = {1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39, 40, 41, 42, 47, 48};
+#else
+  static const uint8_t pins[] = {4, 5, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33};
+#endif
+  g_pullMap[0] = 0;
+  int n = 0;
+  for (uint8_t pin : pins) {
+    pinMode(pin, INPUT_PULLDOWN);
+    delay(2);
+    if (digitalRead(pin)) {
+      n++;
+      size_t len = strlen(g_pullMap);
+      if (len < sizeof(g_pullMap) - 6) snprintf(g_pullMap + len, sizeof(g_pullMap) - len, "%u ", pin);
+    }
+    pinMode(pin, INPUT);
+  }
+  if (n == 0) strcpy(g_pullMap, "NONE (no pin hears a pull-up)");
+}
+
 static uint8_t detectOledAddress() {
+  buildPullMap();
   probePin("SDA", OLED_SDA_PIN);
   probePin("SCL", OLED_SCL_PIN);
   Wire.begin(OLED_SDA_PIN, OLED_SCL_PIN);
   Serial.printf("[oled] scanning I2C bus (SDA=GPIO%d, SCL=GPIO%d)...\n", OLED_SDA_PIN, OLED_SCL_PIN);
   uint8_t found = 0;
   int count = 0;
+  g_scanMsg[0] = 0;
   for (uint8_t addr = 0x08; addr < 0x78; addr++) {
     Wire.beginTransmission(addr);
     if (Wire.endTransmission() == 0) {
       count++;
+      { size_t l = strlen(g_scanMsg); if (l < sizeof(g_scanMsg) - 8) snprintf(g_scanMsg + l, sizeof(g_scanMsg) - l, "0x%02X ", addr); }
       Serial.printf("[oled] I2C device found at 0x%02X\n", addr);
       if (!found && (addr == 0x3C || addr == 0x3D)) found = addr;
     }
   }
+  if (count == 0) strcpy(g_scanMsg, "no device answered");
   if (count == 0) {
     Serial.println("[oled] NO I2C DEVICE FOUND -> check wiring: VCC=3V3, GND=GND, SDA=GPIO21, SCL=GPIO22 "
                    "(and that the wires are firmly in the pins)");
     huntForDisplay();
   } else if (!found) {
     Serial.println("[oled] devices found, but none at 0x3C/0x3D -> is this really an SSD1306 OLED?");
+    huntForDisplay();
   }
   return found;
 }
@@ -408,6 +440,7 @@ void uiReportStatus() {
     Wire.beginTransmission(a);
     if (Wire.endTransmission() == 0) live = a;
   }
+  Serial.printf("[oled] boot scan answered: %s | pins that hear a pull-up: %s\n", g_scanMsg, g_pullMap);
   Serial.printf("[oled] SDA GPIO%d %s | SCL GPIO%d %s (boot check) | pin search: %s | LIVE scan: %s | driver %s\n",
                 OLED_SDA_PIN, g_sdaHigh ? "pulled-up" : "NOT pulled-up",
                 OLED_SCL_PIN, g_sclHigh ? "pulled-up" : "NOT pulled-up",
