@@ -261,7 +261,12 @@ static void probePin(const char *name, int pin) {
 
 // Tries every pair of common free GPIOs as SDA/SCL and reports where a display answers.
 static void huntForDisplay() {
+#if CONFIG_IDF_TARGET_ESP32S3
+  // ESP32-S3: GPIO26-32 are the in-package flash/PSRAM and 19/20 are USB: never touch them.
+  static const uint8_t pins[] = {4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21};
+#else
   static const uint8_t pins[] = {4, 5, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33};
+#endif
   Serial.println("[oled] searching other pin pairs for the display (this shows where it is really wired)...");
   bool any = false;
   for (uint8_t sda : pins) {

@@ -1,9 +1,15 @@
 #pragma once
 
-// ---- Wiring (ESP32 DevKit V1) -----------------------------------------------
-// OLED VCC -> 3V3, GND -> GND, SDA -> GPIO21, SCL -> GPIO22
+// ---- Wiring ----------------------------------------------------------------
+// ESP32 DevKit V1 (default): OLED VCC -> 3V3, GND -> GND, SDA -> GPIO21, SCL -> GPIO22
+// ESP32-S3 Super Mini (env esp32s3_supermini): SDA -> GPIO12, SCL -> GPIO13 (edge pins beside 3V3 and GND)
+// Overridable from platformio.ini with -DOLED_SDA_PIN=... -DOLED_SCL_PIN=...
+#ifndef OLED_SDA_PIN
 #define OLED_SDA_PIN   21
+#endif
+#ifndef OLED_SCL_PIN
 #define OLED_SCL_PIN   22
+#endif
 // Most 0.96" SSD1306 modules are 0x3C. If the screen stays blank, try 0x3D.
 #define OLED_I2C_ADDR  0x3C
 
