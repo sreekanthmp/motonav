@@ -91,6 +91,12 @@ void loop() {
     }
   }
 
+  static uint32_t lastReport = 0;
+  if (now - lastReport >= 5000) {
+    lastReport = now;
+    uiReportStatus();
+  }
+
   if (now - lastFrame >= UI_FRAME_MS) {
     lastFrame = now;
     uiRender(navStateGet());

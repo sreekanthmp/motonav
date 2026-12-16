@@ -23,6 +23,7 @@ static U8G2_SSD1306_128X64_ALT0_F_HW_I2C g_ssd1306Alt(U8G2_R0, U8X8_PIN_NONE, OL
 static U8G2 *g_d = &g_ssd1306;
 static DriverKind g_kind = DRV_SSD1306;
 static uint8_t g_addr = OLED_I2C_ADDR;
+static bool g_oledFound = false;   // did the I2C scan hear an OLED at 0x3C/0x3D?
 
 // All drawing code below says `u8g2`; it always means the currently selected driver.
 #define u8g2 (*g_d)
@@ -341,6 +342,7 @@ static void startDriver(DriverKind kind) {
 void uiInit() {
   uint8_t addr = detectOledAddress();
   if (addr) g_addr = addr;   // otherwise keep the configured address
+  g_oledFound = addr != 0;
   Serial.printf("[oled] using address 0x%02X\n", g_addr);
   startDriver(loadDriverKind());
   Serial.println("[oled] If the screen is blank or garbled: HOLD the BOOT button for 2 seconds and release "
@@ -388,4 +390,11 @@ void uiRender(const NavSnapshot &s) {
   }
 
   u8g2.sendBuffer();
+}
+
+// Repeated from loop(): with native USB the serial monitor often connects after the boot messages are gone.
+void uiReportStatus() {
+  Serial.printf("[oled] status: I2C scan %s | SDA=GPIO%d SCL=GPIO%d | address 0x%02X | driver %s\n",
+                g_oledFound ? "FOUND the display" : "found NO display",
+                OLED_SDA_PIN, OLED_SCL_PIN, g_addr, DRIVER_NAMES[g_kind]);
 }
