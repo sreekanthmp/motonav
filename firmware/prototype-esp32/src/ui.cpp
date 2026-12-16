@@ -249,10 +249,16 @@ static void screenMessage(const NavSnapshot &s, const char *title, const char *s
 // Scans the I2C bus, lists every device it hears and returns the OLED address (0x3C or 0x3D), or 0.
 // OLED modules pull SDA and SCL up to their supply. With the ESP32's weak internal pull-DOWN enabled,
 // a pin that still reads HIGH is really connected to a powered display; a pin that reads LOW is not.
+static bool g_sdaHigh = false, g_sclHigh = false;   // boot-time wire check results (shown in the status line)
+static char g_huntMsg[96] = "not run";
+
 static void probePin(const char *name, int pin) {
   pinMode(pin, INPUT_PULLDOWN);
   delay(10);
-  if (digitalRead(pin)) {
+  bool high = digitalRead(pin);
+  if (pin == OLED_SDA_PIN) g_sdaHigh = high;
+  if (pin == OLED_SCL_PIN) g_sclHigh = high;
+  if (high) {
     Serial.printf("[oled] %s GPIO%d: HIGH -> pulled up by the display, this wire looks connected and powered\n", name, pin);
   } else {
     Serial.printf("[oled] %s GPIO%d: LOW -> nothing pulls it up: the wire is not on the display's %s pin, is broken, "
@@ -280,12 +286,14 @@ static void huntForDisplay() {
         Wire.beginTransmission(addr);
         if (Wire.endTransmission() == 0) {
           Serial.printf("[oled] FOUND a display at 0x%02X with SDA=GPIO%d and SCL=GPIO%d\n", addr, sda, scl);
+          snprintf(g_huntMsg, sizeof(g_huntMsg), "FOUND at 0x%02X with SDA=GPIO%d SCL=GPIO%d", addr, sda, scl);
           any = true;
         }
       }
     }
   }
   Wire.end();
+  if (!any) strcpy(g_huntMsg, "nothing answered on any common pin pair");
   if (!any) {
     Serial.println("[oled] no display answered on any common pin pair -> check VCC/GND, replace the jumper wires, "
                    "or the display module may be faulty");
@@ -393,8 +401,22 @@ void uiRender(const NavSnapshot &s) {
 }
 
 // Repeated from loop(): with native USB the serial monitor often connects after the boot messages are gone.
+// Also re-scans the bus live, so wiring fixes can be checked without re-flashing.
 void uiReportStatus() {
-  Serial.printf("[oled] status: I2C scan %s | SDA=GPIO%d SCL=GPIO%d | address 0x%02X | driver %s\n",
-                g_oledFound ? "FOUND the display" : "found NO display",
-                OLED_SDA_PIN, OLED_SCL_PIN, g_addr, DRIVER_NAMES[g_kind]);
+  uint8_t live = 0;
+  for (uint8_t a : {(uint8_t)0x3C, (uint8_t)0x3D}) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) live = a;
+  }
+  Serial.printf("[oled] SDA GPIO%d %s | SCL GPIO%d %s (boot check) | pin search: %s | LIVE scan: %s | driver %s\n",
+                OLED_SDA_PIN, g_sdaHigh ? "pulled-up" : "NOT pulled-up",
+                OLED_SCL_PIN, g_sclHigh ? "pulled-up" : "NOT pulled-up",
+                g_huntMsg,
+                live ? "display answers" : "no answer",
+                DRIVER_NAMES[g_kind]);
+  if (live && !g_oledFound) {
+    g_oledFound = true;
+    g_addr = live;
+    Serial.printf("[oled] display appeared at 0x%02X -> tap RST to start it\n", live);
+  }
 }
