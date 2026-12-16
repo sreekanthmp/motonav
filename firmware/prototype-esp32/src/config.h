@@ -15,7 +15,9 @@
 
 // I2C speed for the display. 100 kHz is the safe value for jumper wires and weak pull-ups.
 // Raise to 400000 later for smoother redraws once everything works.
+#ifndef OLED_I2C_HZ
 #define OLED_I2C_HZ    100000
+#endif
 
 // BOOT button on the DevKit (GPIO0, active low). A LONG press (>= LONG_PRESS_MS) cycles the display driver.
 //  - not connected to a phone: cycles the built-in demo screens

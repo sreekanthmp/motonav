@@ -8,6 +8,13 @@
 #include "config.h"
 
 #include <Preferences.h>
+#include <driver/gpio.h>
+
+// Force the ESP32's internal pull-ups on the I2C pins (weak, ~45k). Needed when the OLED module has none.
+static void forceI2cPullups() {
+  gpio_set_pull_mode((gpio_num_t)OLED_SDA_PIN, GPIO_PULLUP_ONLY);
+  gpio_set_pull_mode((gpio_num_t)OLED_SCL_PIN, GPIO_PULLUP_ONLY);
+}
 
 // Cheap "0.96 inch SSD1306" modules are often SH1106 or clones with a different init sequence, which
 // shows up as a blank or garbled screen. So the driver is chosen at run time (long-press BOOT cycles
@@ -281,7 +288,7 @@ static void huntForDisplay() {
     for (uint8_t scl : pins) {
       if (sda == scl) continue;
       Wire.end();
-      if (!Wire.begin(sda, scl, 100000)) continue;
+      if (!Wire.begin(sda, scl, OLED_I2C_HZ)) continue;
       Wire.setTimeOut(5);   // keep the search quick when nothing answers
       for (uint8_t addr : {(uint8_t)0x3C, (uint8_t)0x3D}) {
         Wire.beginTransmission(addr);
@@ -333,8 +340,9 @@ static uint8_t detectOledAddress() {
   probePin("SDA", OLED_SDA_PIN);
   probePin("SCL", OLED_SCL_PIN);
   Wire.end();   // start from a clean I2C driver (same sequence the pin search uses)
-  Wire.begin(OLED_SDA_PIN, OLED_SCL_PIN, 100000);
-  Wire.setTimeOut(20);
+  Wire.begin(OLED_SDA_PIN, OLED_SCL_PIN, OLED_I2C_HZ);
+  Wire.setTimeOut(50);
+  forceI2cPullups();
   Serial.printf("[oled] scanning I2C bus (SDA=GPIO%d, SCL=GPIO%d)...\n", OLED_SDA_PIN, OLED_SCL_PIN);
   uint8_t found = 0;
   int count = 0;
@@ -366,6 +374,7 @@ static void startDriver(DriverKind kind) {
   u8g2.setI2CAddress(g_addr << 1);
   u8g2.begin();
   u8g2.setBusClock(OLED_I2C_HZ);
+  forceI2cPullups();
   u8g2.setContrast(255);
   Serial.printf("[oled] driver: %s, I2C %u Hz, address 0x%02X\n", DRIVER_NAMES[kind], (unsigned)OLED_I2C_HZ, g_addr);
 
