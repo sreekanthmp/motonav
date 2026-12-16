@@ -256,6 +256,7 @@ static void probePin(const char *name, int pin) {
   pinMode(pin, INPUT_PULLDOWN);
   delay(10);
   bool high = digitalRead(pin);
+  pinMode(pin, INPUT);   // drop the weak pull-down again, or it fights the I2C pull-ups later
   if (pin == OLED_SDA_PIN) g_sdaHigh = high;
   if (pin == OLED_SCL_PIN) g_sclHigh = high;
   if (high) {
@@ -331,7 +332,9 @@ static uint8_t detectOledAddress() {
   buildPullMap();
   probePin("SDA", OLED_SDA_PIN);
   probePin("SCL", OLED_SCL_PIN);
-  Wire.begin(OLED_SDA_PIN, OLED_SCL_PIN);
+  Wire.end();   // start from a clean I2C driver (same sequence the pin search uses)
+  Wire.begin(OLED_SDA_PIN, OLED_SCL_PIN, 100000);
+  Wire.setTimeOut(20);
   Serial.printf("[oled] scanning I2C bus (SDA=GPIO%d, SCL=GPIO%d)...\n", OLED_SDA_PIN, OLED_SCL_PIN);
   uint8_t found = 0;
   int count = 0;
