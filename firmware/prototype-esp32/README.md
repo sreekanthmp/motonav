@@ -76,9 +76,11 @@ g++ -std=c++17 -Wall -Wextra -fsanitize=address,undefined -I ../../protocol test
 
 ## Route line on the OLED
 
-When the phone sends the map feed (current Android app), the screen shows a heading-up route line while the next
-turn is more than 150 m away: the road ahead runs up the left 64x48 box, a ring marks the turn, a small arrow is you.
-Closer than 150 m it switches to the big turn arrow. Tune or switch it off with `OLED_MAP_SWITCH_M` in `src/config.h`
-(0 = never show the map, 100000 = always show it). The projection is in `src/route_view.h`; test it on a PC with:
+When the phone sends the map feed (current Android app), the screen shows a heading-up route line in the left 64x48 box:
+the road ahead runs up the screen, a ring marks the turn, a small arrow is you. The right side shows the distance, the
+next maneuver in words (LEFT, RIGHT, ROUND 2 ...) and the street. Without map data the big turn arrow is shown.
+
+`OLED_MAP_MODE` in `src/config.h`: 0 = map off, 1 = map while the turn is farther than `OLED_MAP_SWITCH_M` (150 m) and
+the big arrow closer, 2 = always the map (default). The projection is in `src/route_view.h`; test it on a PC with:
 
     cd test_host && g++ -std=c++17 -Wall -Wextra -I ../../../protocol -I ../src test_route_view.cpp -o test_route_view && ./test_route_view

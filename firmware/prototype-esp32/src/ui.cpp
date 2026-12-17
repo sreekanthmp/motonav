@@ -246,6 +246,35 @@ static void screenNav(const NavSnapshot &s, uint32_t dist) {
   drawStatusBar(c);
 }
 
+// Short word for the next maneuver (the map screen has no room for the big arrow). At most 9 characters.
+static const char *maneuverLabel(uint8_t m, uint8_t exitNo, char *buf, size_t n) {
+  switch (m) {
+    case MN_MAN_STRAIGHT:
+    case MN_MAN_DEPART:       return "STRAIGHT";
+    case MN_MAN_SLIGHT_LEFT:  return "SLIGHT L";
+    case MN_MAN_LEFT:         return "LEFT";
+    case MN_MAN_SHARP_LEFT:   return "SHARP L";
+    case MN_MAN_SLIGHT_RIGHT: return "SLIGHT R";
+    case MN_MAN_RIGHT:        return "RIGHT";
+    case MN_MAN_SHARP_RIGHT:  return "SHARP R";
+    case MN_MAN_KEEP_LEFT:    return "KEEP LEFT";
+    case MN_MAN_KEEP_RIGHT:   return "KEEP RGHT";
+    case MN_MAN_RAMP_LEFT:    return "RAMP L";
+    case MN_MAN_RAMP_RIGHT:   return "RAMP R";
+    case MN_MAN_MERGE:        return "MERGE";
+    case MN_MAN_UTURN_LEFT:
+    case MN_MAN_UTURN_RIGHT:  return "U-TURN";
+    case MN_MAN_ROUNDABOUT:
+      if (exitNo > 0) { snprintf(buf, n, "ROUND %u", (unsigned)exitNo); return buf; }
+      return "ROUNDABT";
+    case MN_MAN_ARRIVE:
+    case MN_MAN_ARRIVE_LEFT:
+    case MN_MAN_ARRIVE_RIGHT: return "ARRIVE";
+    case MN_MAN_FERRY:        return "FERRY";
+    default:                  return "";
+  }
+}
+
 // Map screen: heading-up route line on the left (64x48), distance and street on the right.
 static const int MAP_W = 64, MAP_H = 48;
 static const int MAP_COL_X = 68, MAP_COL_W = 59;
@@ -265,8 +294,13 @@ static void screenMap(const NavSnapshot &s, uint32_t dist, const motonav::RouteV
   char d[16];
   fmtDistance(d, sizeof(d), dist);
   u8g2.setFont(u8g2_font_helvB12_tf);
-  u8g2.drawStr(MAP_COL_X, 20, d);
-  drawStreet(s.street, MAP_COL_X, 36, MAP_COL_W);
+  u8g2.drawStr(MAP_COL_X, 18, d);
+
+  char lab[12];
+  u8g2.setFont(u8g2_font_6x10_tf);
+  u8g2.drawStr(MAP_COL_X, 31, maneuverLabel(s.core.maneuver, s.core.roundabout_exit, lab, sizeof(lab)));
+
+  drawStreet(s.street, MAP_COL_X, 44, MAP_COL_W);
   drawStatusBar(s.core);
 }
 
@@ -459,14 +493,15 @@ void uiRender(const NavSnapshot &s) {
         float d = (float)s.core.dist_to_maneuver_m - mps * (dt / 1000.0f);
         if (d < 0) d = 0;
 
-        // Map while the turn is far away, big arrow when it is close (with a 40 m gap so it does not flicker).
+        // OLED_MAP_MODE 2: always the map. Mode 1: map while the turn is far, big arrow when it is close (40 m gap).
         static bool showMap = false;
-        if (d <= OLED_MAP_SWITCH_M) showMap = false;
+        if (OLED_MAP_MODE == 2) showMap = true;
+        else if (d <= OLED_MAP_SWITCH_M) showMap = false;
         else if (d >= OLED_MAP_SWITCH_M + 40) showMap = true;
 
         static motonav::RouteView view;
         bool haveView = false;
-        if (OLED_MAP_SWITCH_M > 0 && showMap) {
+        if (OLED_MAP_MODE != 0 && showMap) {
           static NavMapSnapshot snap;
           static uint32_t snapAt = 0;
           if (now - snapAt >= 200) {            // copying the snapshot takes a lock: a few times a second is plenty

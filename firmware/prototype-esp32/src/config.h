@@ -31,10 +31,14 @@
 #define NAV_INTERP_MAX_MS  3000    // never extrapolate distance longer than this
 
 // ---- Route line on the OLED ----
-// Far from the next turn the screen shows a heading-up map of the route ahead; closer than OLED_MAP_SWITCH_M
-// it switches to the big turn arrow. It switches back to the map above OLED_MAP_SWITCH_M + 40 m.
-// Set OLED_MAP_SWITCH_M to 0 to turn the map off, or to 100000 to always show the map.
+// OLED_MAP_MODE: 0 = never show the map (big turn arrow only)
+//                1 = auto: map while the next turn is farther than OLED_MAP_SWITCH_M, big arrow when it is closer
+//                2 = always show the map, with the turn named in words (default)
+// Without map data from the phone (or with a stale position) the big arrow is shown in every mode.
+#ifndef OLED_MAP_MODE
+#define OLED_MAP_MODE         2
+#endif
 #ifndef OLED_MAP_SWITCH_M
-#define OLED_MAP_SWITCH_M     150
+#define OLED_MAP_SWITCH_M     150       // mode 1 only; switches back to the map 40 m above this
 #endif
 #define OLED_MAP_POS_MAX_AGE_MS  4000   // no map if the phone's position update is older than this
