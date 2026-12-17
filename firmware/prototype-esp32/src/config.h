@@ -29,3 +29,12 @@
 #define LONG_PRESS_MS      1500    // hold BOOT this long (then release) to switch the display driver
 #define NAV_STALE_MS       5000    // no NavCore for this long => "Phone lost"
 #define NAV_INTERP_MAX_MS  3000    // never extrapolate distance longer than this
+
+// ---- Route line on the OLED ----
+// Far from the next turn the screen shows a heading-up map of the route ahead; closer than OLED_MAP_SWITCH_M
+// it switches to the big turn arrow. It switches back to the map above OLED_MAP_SWITCH_M + 40 m.
+// Set OLED_MAP_SWITCH_M to 0 to turn the map off, or to 100000 to always show the map.
+#ifndef OLED_MAP_SWITCH_M
+#define OLED_MAP_SWITCH_M     150
+#endif
+#define OLED_MAP_POS_MAX_AGE_MS  4000   // no map if the phone's position update is older than this

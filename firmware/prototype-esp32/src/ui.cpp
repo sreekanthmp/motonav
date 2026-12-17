@@ -1,4 +1,6 @@
 #include "ui.h"
+#include "nav_map.h"
+#include "route_view.h"
 
 #include <U8g2lib.h>
 #include <Wire.h>
@@ -244,6 +246,30 @@ static void screenNav(const NavSnapshot &s, uint32_t dist) {
   drawStatusBar(c);
 }
 
+// Map screen: heading-up route line on the left (64x48), distance and street on the right.
+static const int MAP_W = 64, MAP_H = 48;
+static const int MAP_COL_X = 68, MAP_COL_W = 59;
+
+static void screenMap(const NavSnapshot &s, uint32_t dist, const motonav::RouteView &v) {
+  // route line, drawn 2 px wide
+  for (uint16_t i = 0; i < v.nSegs; i++) {
+    const motonav::ViewSeg &g = v.segs[i];
+    u8g2.drawLine(g.x0, g.y0, g.x1, g.y1);
+    u8g2.drawLine(g.x0 + 1, g.y0, g.x1 + 1, g.y1);
+  }
+  if (v.hasMarker) u8g2.drawCircle(v.mx, v.my, 3);               // where the turn is
+  // the rider: a small filled arrow pointing up
+  u8g2.drawTriangle(v.meX, v.meY - 5, v.meX - 4, v.meY + 4, v.meX + 4, v.meY + 4);
+  u8g2.drawFrame(0, 0, MAP_W, MAP_H);
+
+  char d[16];
+  fmtDistance(d, sizeof(d), dist);
+  u8g2.setFont(u8g2_font_helvB12_tf);
+  u8g2.drawStr(MAP_COL_X, 20, d);
+  drawStreet(s.street, MAP_COL_X, 36, MAP_COL_W);
+  drawStatusBar(s.core);
+}
+
 static void screenMessage(const NavSnapshot &s, const char *title, const char *sub) {
   drawCentered(title, 24, u8g2_font_helvB12_tf);
   drawCentered(sub, 40, u8g2_font_6x10_tf);
@@ -431,7 +457,33 @@ void uiRender(const NavSnapshot &s) {
         if (dt > NAV_INTERP_MAX_MS) dt = NAV_INTERP_MAX_MS;
         float mps = (s.core.speed_kmh_x10 / 10.0f) / 3.6f;
         float d = (float)s.core.dist_to_maneuver_m - mps * (dt / 1000.0f);
-        screenNav(s, d > 0 ? (uint32_t)d : 0);
+        if (d < 0) d = 0;
+
+        // Map while the turn is far away, big arrow when it is close (with a 40 m gap so it does not flicker).
+        static bool showMap = false;
+        if (d <= OLED_MAP_SWITCH_M) showMap = false;
+        else if (d >= OLED_MAP_SWITCH_M + 40) showMap = true;
+
+        static motonav::RouteView view;
+        bool haveView = false;
+        if (OLED_MAP_SWITCH_M > 0 && showMap) {
+          static NavMapSnapshot snap;
+          static uint32_t snapAt = 0;
+          if (now - snapAt >= 200) {            // copying the snapshot takes a lock: a few times a second is plenty
+            snapAt = now;
+            navMapGet(&snap);
+          }
+          if (snap.hasRoute && snap.hasPos && snap.pos.route_id == snap.route.routeId &&
+              now - snap.posRxMs <= OLED_MAP_POS_MAX_AGE_MS) {
+            float range = d * 1.5f;
+            if (range < 150.0f) range = 150.0f;
+            if (range > 700.0f) range = 700.0f;
+            haveView = motonav::buildRouteView(snap.route, snap.pos.lat_e6, snap.pos.lon_e6, d, range,
+                                               MAP_W, MAP_H, &view);
+          }
+        }
+        if (haveView) screenMap(s, (uint32_t)d, view);
+        else          screenNav(s, (uint32_t)d);
         break;
       }
       case MN_MODE_REROUTING: screenMessage(s, "Rerouting", "please wait..."); break;
