@@ -24,6 +24,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var ble: BleClient
     private var nav: NavController? = null
+    private val quota by lazy { NavQuota.forApp(this) }
 
     private lateinit var tvBle: TextView
     private lateinit var tvLog: TextView
@@ -283,6 +284,14 @@ class MainActivity : AppCompatActivity() {
 
         val controller = nav ?: NavController(this, this::log, this::showStatus).also { nav = it }
         controller.whenReady {
+            if (!quota.tryUse()) {
+                val msg = "Daily limit reached: ${quota.dailyLimit} route requests today. This protects your Google bill. " +
+                    "It resets tomorrow."
+                showStatus(msg)
+                log(msg)
+                return@whenReady
+            }
+            log("Route requests today: ${quota.usedToday()} of ${quota.dailyLimit}")
             controller.start(
                 simulate = simulate,
                 start = start?.let { LatLng(it.first, it.second) },

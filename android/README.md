@@ -181,3 +181,10 @@ Opening another app (Google Maps) or turning the screen off used to drop the Blu
 runs a small foreground service (`KeepAliveService`, shown as a "MotoNav" notification) while the display is connected,
 and asks once to be exempt from battery optimisation. On Samsung also check Settings > Apps > MotoNav > Battery >
 Unrestricted, and Settings > Battery > Background usage limits > Never sleeping apps.
+
+## Daily limit on route requests
+
+Google bills the Navigation SDK per destination, so the app refuses to start more than 50 routes a day (`NavQuota`,
+simulated routes included). It resets when the phone's date changes. To change the number, edit
+`DEFAULT_DAILY_LIMIT` in `NavQuota.kt`. This is only a guard inside the app: also set a daily quota in Google Cloud
+and keep the API key restricted, because a leaked key bypasses the app.
