@@ -174,3 +174,10 @@ device values.
 ```bash
 ./gradlew :app:testDebugUnitTest
 ```
+
+## Staying connected in the background
+
+Opening another app (Google Maps) or turning the screen off used to drop the Bluetooth link on some phones. The app now
+runs a small foreground service (`KeepAliveService`, shown as a "MotoNav" notification) while the display is connected,
+and asks once to be exempt from battery optimisation. On Samsung also check Settings > Apps > MotoNav > Battery >
+Unrestricted, and Settings > Battery > Background usage limits > Never sleeping apps.

@@ -2,6 +2,9 @@ package com.motonav.prototype
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -67,8 +70,16 @@ class MainActivity : AppCompatActivity() {
 
         askPermissions()
 
-        click(R.id.btnConnect) { askPermissions(); ble.connect() }
-        click(R.id.btnDisconnect) { stopTest(); ble.disconnect() }
+        click(R.id.btnConnect) {
+            askPermissions()
+            ble.connect()
+            KeepAliveService.startIfAllowed(this)
+        }
+        click(R.id.btnDisconnect) {
+            stopTest()
+            ble.disconnect()
+            KeepAliveService.stop(this)
+        }
 
         // Destination
         click(R.id.btnStartNav) { startNavigation(simulate = false) }
@@ -134,7 +145,30 @@ class MainActivity : AppCompatActivity() {
             BleClient.State.CONNECTING -> "connecting..."
             BleClient.State.CONNECTED -> "CONNECTED to MotoNav"
         }
-        if (state == BleClient.State.CONNECTED) NavBridge.onBleConnected()
+        if (state == BleClient.State.CONNECTED) {
+            NavBridge.onBleConnected()
+            KeepAliveService.startIfAllowed(this)   // also after an automatic reconnect
+            askBatteryExemptionOnce()               // by now the permission dialogs are done
+        }
+    }
+
+    /**
+     * Samsung and other makers freeze apps that are not exempt from battery optimisation, which drops the Bluetooth
+     * link when you open Google Maps. Ask once; the user can also set it under Settings > Apps > MotoNav > Battery.
+     */
+    private fun askBatteryExemptionOnce() {
+        val pm = getSystemService(PowerManager::class.java)
+        if (pm.isIgnoringBatteryOptimizations(packageName)) return
+        val prefs = getSharedPreferences("motonav", MODE_PRIVATE)
+        if (prefs.getBoolean("asked_battery", false)) return
+        prefs.edit().putBoolean("asked_battery", true).apply()
+        try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+            )
+        } catch (e: Exception) {
+            log("Could not open the battery setting: ${e.message}. Set Settings > Apps > MotoNav > Battery > Unrestricted.")
+        }
     }
 
     private fun askPermissions() {
@@ -244,6 +278,7 @@ class MainActivity : AppCompatActivity() {
         }
         val start = Coords.parse(etStart.text.toString())
         if (!ble.isConnected) log("Note: the MotoNav display is not connected (press Connect)")
+        KeepAliveService.startIfAllowed(this)
         showStatus("Starting…")
 
         val controller = nav ?: NavController(this, this::log, this::showStatus).also { nav = it }

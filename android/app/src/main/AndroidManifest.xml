@@ -9,6 +9,12 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Keep Bluetooth and navigation alive while another app (Google Maps) is in front or the screen is off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- Android 12+ Bluetooth permissions -->
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"
@@ -53,6 +59,12 @@
                 <data android:scheme="geo" />
             </intent-filter>
         </activity>
+
+        <!-- Foreground service with a notification: stops Android from freezing the app in the background. -->
+        <service
+            android:name=".KeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice|location" />
 
         <!-- Receives the Navigation SDK's turn-by-turn feed (about once a second). -->
         <service
